@@ -16,7 +16,12 @@ using System.Text;
 using System.Xml.Linq;
 using BoringAvatarsSharp;
 
-string outputDirectory = Path.Combine(SourceDirectory(), "output");
+string outputDirectory = args switch
+{
+    [] => Path.Combine(SourceDirectory(), "output"),
+    [var path] => Path.GetFullPath(path),
+    _ => throw new ArgumentException("Expected at most one output directory."),
+};
 Directory.CreateDirectory(outputDirectory);
 AvatarVariant[] variants = Enum.GetValues<AvatarVariant>();
 XNamespace svgNamespace = "http://www.w3.org/2000/svg";
