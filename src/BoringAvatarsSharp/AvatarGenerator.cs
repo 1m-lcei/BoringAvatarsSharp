@@ -641,10 +641,20 @@ public static class AvatarGenerator
 
     private static uint Contrast(uint color)
     {
-        uint r = color >> 16;
-        uint g = (color >> 8) & 0xFF;
-        uint b = color & 0xFF;
-        return r * 299 + g * 587 + b * 114 >= 128000 ? 0x000000u : 0xFFFFFFu;
+        // Compare black and white using WCAG relative luminance in linear sRGB.
+        static double Linearize(uint channel)
+        {
+            double s = channel / 255.0;
+            return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+
+        double luminance =
+            0.2126 * Linearize(color >> 16)
+            + 0.7152 * Linearize((color >> 8) & 0xFF)
+            + 0.0722 * Linearize(color & 0xFF);
+        double blackContrast = (luminance + 0.05) / 0.05;
+        double whiteContrast = 1.05 / (luminance + 0.05);
+        return blackContrast >= whiteContrast ? 0x000000u : 0xFFFFFFu;
     }
 
     private static void Pixel(ref SvgWriter destination, ulong state, ReadOnlySpan<uint> colors)

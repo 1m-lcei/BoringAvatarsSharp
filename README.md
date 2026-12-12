@@ -43,7 +43,7 @@ Both methods accept UTF-16 (`string` / `ReadOnlySpan<char>`) and UTF-8 (`ReadOnl
 | `includeTitle` | `false` | Include the name in a `<title>` element |
 | `colors` | Built-in palette | RGB values as `ReadOnlySpan<uint>`, e.g. `colors: [0x264653, 0xE9C46A, 0xE76F51]` |
 
-An empty palette selects the default colors: `#92A1C6`, `#146A7C`, `#F0AB3D`, `#C271B4`, and `#C20D90`. Beam uses black or white for facial features to maintain contrast.
+An empty palette selects the default colors `#92A1C6`, `#146A7C`, `#F0AB3D`, `#C271B4`, and `#C20D90`. Beam uses whichever of black or white gives the higher [contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) against the face color.
 
 ## Custom colors
 

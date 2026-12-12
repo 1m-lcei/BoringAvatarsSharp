@@ -21,7 +21,7 @@ public class AvatarGeneratorTests
     )]
     [Arguments(
         AvatarVariant.Beam,
-        "9682C0B0B8410777BE4BC3E7378E8ED06984237F85FE880EBC85B340D0CF7C02"
+        "9B54894C0F5D772C42B29C6DF5DBB94B3B620151427BD3559BCFF073712B53E6"
     )]
     [Arguments(
         AvatarVariant.Pixel,
@@ -708,8 +708,12 @@ public class AvatarGeneratorTests
     [Arguments(0xFFFFFFu, "#000000")]
     [Arguments(0x000000u, "#FFFFFF")]
     [Arguments(0x80A000u, "#000000")]
-    [Arguments(0x00A080u, "#FFFFFF")]
-    public async Task WriteSvg_beam_keeps_the_face_visible_against_the_palette(
+    [Arguments(0x00A080u, "#000000")]
+    [Arguments(0x00D900u, "#000000")]
+    [Arguments(0x757575u, "#FFFFFF")]
+    [Arguments(0x767676u, "#000000")]
+    [Arguments(0x0000FFu, "#FFFFFF")]
+    public async Task WriteSvg_beam_uses_the_higher_contrast_face_color(
         uint background,
         string expectedFace
     )
