@@ -98,9 +98,10 @@ var gallery = new StringBuilder(
 <style>
 body{font:16px/1.5 system-ui,sans-serif;margin:32px;background:#f4f3ef;color:#202020}
 main{max-width:1240px;margin:auto}h1{margin-bottom:0}h2{margin-top:40px}
-a{color:#005b78}.table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+a{color:#005b78}.table-scroll{overflow-x:auto;scroll-padding-left:7rem}table{border-spacing:0;width:100%}
 .project-link{display:inline-flex;align-items:center;gap:6px}
-th,td{padding:12px;text-align:center;border-bottom:1px solid #d6d3cb}th:first-child{text-align:left}
+th,td{padding:12px;text-align:center;border-bottom:1px solid #d6d3cb}
+th:first-child{text-align:left;position:sticky;left:0;background:#f4f3ef}
 thead th{vertical-align:top;font-size:14px}tbody th{font-weight:600}
 img{display:block;width:88px;height:88px;margin:auto}
 .swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:128px;margin:8px auto 0}
@@ -108,7 +109,8 @@ img{display:block;width:88px;height:88px;margin:auto}
 pre{overflow-x:auto;background:#fff;padding:16px;border-radius:8px}code{font-size:13px}
 .palettes{display:flex;flex-wrap:wrap;gap:12px}.palette{background:#fff;padding:12px;border-radius:8px}
 .palette code{display:block;max-width:34ch;overflow-wrap:anywhere}.palette .swatches{justify-content:flex-start;margin-left:0}
-@media(max-width:600px){body{margin:16px}th,td{padding:8px}}
+@media(max-width:600px){body{margin:16px}h1{overflow-wrap:anywhere}th,td{padding:8px}
+th:first-child{font-size:14px;padding-inline:4px}.table-scroll{scroll-padding-left:5rem}}
 </style>
 </head>
 <body><main>
@@ -124,16 +126,20 @@ pre{overflow-x:auto;background:#fff;padding:16px;border-radius:8px}code{font-siz
     colors: [0x7C3F58, 0xEB6B6F, 0xF9A875, 0xFFF6D3]);</code></pre>
 <p>This example uses Ice Cream GB; see its source below.</p>
 <section id="names">
-<h2>Names</h2><p>The same default palette and round outline, with four different names.</p>
+<h2 id="names-heading">Names</h2><p>The same default palette and round outline, with four different names.</p>
 """
 );
 int count = 0;
-WriteTable("", names.Select(name => (name, name, palettes[0].Colors, false)).ToArray());
+WriteTable(
+    "names-heading",
+    "",
+    names.Select(name => (name, name, palettes[0].Colors, false)).ToArray()
+);
 gallery.Append(
     """
 </section>
 <section id="palettes">
-<h2>Palettes</h2>
+<h2 id="palettes-heading">Palettes</h2>
 <p>Every image below uses <strong>Ada Lovelace</strong>. Each palette is shown with
 <code>square: false</code> and <code>square: true</code>. Omit <code>colors</code> for the default palette.
 Beam uses black or white facial features for contrast.</p>
@@ -152,7 +158,7 @@ See <a href="#palette-notices">palette credits and licenses</a>.</p>
 foreach (var palette in palettes)
 {
     ReadOnlySpan<uint> colors = palette.Colors();
-    gallery.Append($"<div class=\"palette\"><strong>{palette.Label}</strong>");
+    gallery.Append($"<div class=\"palette\"><strong>{WebUtility.HtmlEncode(palette.Label)}</strong>");
     WriteSwatches(colors);
     gallery.Append(
         $"<p>{colors.Length} colors · {WebUtility.HtmlEncode(palette.Author)}</p><code>"
@@ -169,7 +175,7 @@ foreach (var palette in palettes)
     gallery.Append("</div>");
 }
 gallery.Append("</div>");
-WriteTable("palette-", paletteSamples);
+WriteTable("palettes-heading", "palette-", paletteSamples);
 gallery.Append(
     """
 <details id="palette-notices">
@@ -454,12 +460,13 @@ File.WriteAllText(
 Console.WriteLine($"Wrote and validated {count} SVG files: {outputDirectory}");
 
 void WriteTable(
+    string headingId,
     string filePrefix,
     IReadOnlyList<(string Label, string Name, PaletteColors Colors, bool Square)> samples
 )
 {
     gallery.Append(
-        "<div class=\"table-scroll\" role=\"region\" aria-label=\"Avatar comparison\" tabindex=\"0\"><table><thead><tr><th scope=\"col\">Variant</th>"
+        $"<div class=\"table-scroll\" role=\"region\" aria-labelledby=\"{WebUtility.HtmlEncode(headingId)}\" tabindex=\"0\"><table><thead><tr><th scope=\"col\">Variant</th>"
     );
     foreach (var sample in samples)
     {
@@ -526,9 +533,13 @@ void WriteTable(
 
             string fileName = $"{variant.ToString().ToLowerInvariant()}-{filePrefix}{i + 1}.svg";
             File.WriteAllText(Path.Combine(outputDirectory, fileName), svg);
-            string alt = WebUtility.HtmlEncode($"{variant}: {sample.Name}, {sample.Label}");
+            string description = sample.Label == sample.Name
+                ? sample.Name
+                : $"{sample.Name}, {sample.Label}";
+            string alt = WebUtility.HtmlEncode($"{variant}: {description}");
+            string url = WebUtility.HtmlEncode(fileName);
             gallery.Append(
-                $"<td><a href=\"{fileName}\"><img src=\"{fileName}\" width=\"88\" height=\"88\" alt=\"{alt}\"></a></td>"
+                $"<td><a href=\"{url}\"><img src=\"{url}\" width=\"88\" height=\"88\" alt=\"{alt}\"></a></td>"
             );
             count++;
         }

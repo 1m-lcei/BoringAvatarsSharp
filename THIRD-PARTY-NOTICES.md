@@ -1,5 +1,7 @@
 # Third-party notices
 
+The [sample gallery](sandbox/output/index.html#palette-notices) lists the sources and license notices for the reference palettes used in the examples.
+
 ## boring-avatars
 
 Source: [boringdesigners/boring-avatars](https://github.com/boringdesigners/boring-avatars)
