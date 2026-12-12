@@ -187,7 +187,7 @@ public static class AvatarGenerator
         {
             AvatarVariant.Marble => 848, // Frame 236 + drawing 604 = 840 bytes.
             AvatarVariant.Beam => 672, // Frame 236 + drawing 423 = 659 bytes.
-            AvatarVariant.Pixel => 4000, // Frame 236 + drawing 3760 = 3996 bytes.
+            AvatarVariant.Pixel => 4032, // Frame 265 (crispEdges) + drawing 3760 = 4025 bytes.
             AvatarVariant.Sunset => 680, // Frame 236 + drawing 437 = 673 bytes.
             AvatarVariant.Ring => 688, // Frame 236 + drawing 446 = 682 bytes.
             AvatarVariant.Bauhaus => 600, // Frame 236 + drawing 352 = 588 bytes.
@@ -246,7 +246,13 @@ public static class AvatarGenerator
             destination.Write("\" rx=\""u8);
             WriteNumber(ref destination, viewSize / 2);
         }
-        destination.Write("\"/></clipPath></defs><g clip-path=\"url(#c)\">"u8);
+        destination.Write("\"/></clipPath></defs><g clip-path=\"url(#c)\""u8);
+        if (variant == AvatarVariant.Pixel)
+        {
+            // Snap adjacent cell edges to pixels without changing the outer clip.
+            destination.Write(" shape-rendering=\"crispEdges\""u8);
+        }
+        destination.Write(">"u8);
 
         switch (variant)
         {
@@ -660,8 +666,9 @@ public static class AvatarGenerator
 
     private static void Sunset(ref SvgWriter destination, ulong state, ReadOnlySpan<uint> colors)
     {
+        // Paint behind the lower half so antialiasing cannot leave a seam at odd sizes.
         destination.Write(
-            "<path d=\"M0 0h80v40H0z\" fill=\"url(#g0)\"/><path d=\"M0 40h80v40H0z\" fill=\"url(#g1)\"/><defs>"u8
+            "<path d=\"M0 0h80v80H0z\" fill=\"url(#g0)\"/><path d=\"M0 40h80v40H0z\" fill=\"url(#g1)\"/><defs>"u8
         );
         for (int i = 0; i < 2; i++)
         {
@@ -686,7 +693,7 @@ public static class AvatarGenerator
         uint c1 = NextColor(ref state, colors);
         uint c2 = NextColor(ref state, colors);
         uint c3 = NextColor(ref state, colors);
-        destination.Write("<path d=\"M0 0h90v45H0z\" fill=\""u8);
+        destination.Write("<path d=\"M0 0h90v90H0z\" fill=\""u8);
         WriteColor(ref destination, c0);
         destination.Write("\"/><path d=\"M0 45h90v45H0z\" fill=\""u8);
         WriteColor(ref destination, c1);

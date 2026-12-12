@@ -25,26 +25,26 @@ public class AvatarGeneratorTests
     )]
     [Arguments(
         AvatarVariant.Pixel,
-        "608B15F2BA07429CE8637E5B57EA4C31CF498EC8F8D144D9141F451329332C27"
+        "60212FF3EA90F2316F7DF95DC999EFD2267FC26C2EC73A8DDA749E91A4B5C71C"
     )]
     [Arguments(
         AvatarVariant.Sunset,
-        "6BF538EA81EC7C5D349D903A1CB9C83DA216898ECBFC7C623F8AFCD33686D199"
+        "A8351489D7FF45D5531002F4BCACC4E6ED44CFE6AB77BD5A84DDA4025135FB13"
     )]
     [Arguments(
         AvatarVariant.Ring,
-        "3184AA3DCD65F966AD7F8BA0267765684C9933432D54ECF3FAF55192C575457A"
+        "543128D1B9F0CF75EA973E266D2473BA4EEE4FF6CC031F3A1C7C5502269932F2"
     )]
     [Arguments(
         AvatarVariant.Bauhaus,
         "D6C54602706B972A8C7D9ED6FBA4C7E240DDA2FBE674093F5AB4E32E1E5D9184"
     )]
-    public async Task WriteSvg_preserves_original_bytes_in_one_span(
+    public async Task WriteSvg_matches_reference_bytes_in_one_span(
         AvatarVariant variant,
         string expectedHash
     )
     {
-        // Hashes captured from the streaming implementation at commit 37baee7.
+        // Cover both outlines and title settings across 4096 names per variant.
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         bool usedOneSpan = true;
         uint[] colors = [0x000001, 0x00ABCD, 0xFFFFFF, 0, 0x123456, 0xFEDCBA];
@@ -603,6 +603,32 @@ public class AvatarGeneratorTests
 
         // Assert
         await Assert.That(usesSixthColor).IsTrue();
+    }
+
+    [Test]
+    public async Task Pixel_snaps_cell_edges_without_affecting_the_round_clip()
+    {
+        var svg = XElement.Parse(AvatarGenerator.GetSvg("Ada", AvatarVariant.Pixel, size: 41));
+        XElement grid = svg.Element(Svg + "g")!;
+        XElement clip = svg.Descendants(Svg + "clipPath").Single().Element(Svg + "rect")!;
+
+        await Assert.That((string?)grid.Attribute("shape-rendering")).IsEqualTo("crispEdges");
+        await Assert.That(grid.Elements(Svg + "rect").Count()).IsEqualTo(64);
+        await Assert.That((string?)clip.Attribute("rx")).IsEqualTo("40");
+    }
+
+    [Test]
+    [Arguments(AvatarVariant.Sunset, "M0 0h80v80H0z")]
+    [Arguments(AvatarVariant.Ring, "M0 0h90v90H0z")]
+    public async Task Split_backgrounds_cover_the_whole_viewbox_before_painting_the_lower_half(
+        AvatarVariant variant,
+        string path
+    )
+    {
+        var svg = XElement.Parse(AvatarGenerator.GetSvg("Ada", variant, size: 41, square: true));
+        XElement background = svg.Element(Svg + "g")!.Elements(Svg + "path").First();
+
+        await Assert.That((string?)background.Attribute("d")).IsEqualTo(path);
     }
 
     [Test]

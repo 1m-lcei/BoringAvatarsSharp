@@ -72,6 +72,8 @@ The generator selects from the entire palette, including entries after the fifth
 
 More colors expand the choices across names, while smaller palettes constrain the overall tone. Pixel can use more than five distinct palette colors in one image. Gradients, blur, and blending can produce intermediate rendered colors beyond those selected from the palette.
 
+With the five default colors, Sunset has at most 625 combinations of gradient stops and Ring has at most 3,125 color combinations. Different names can produce the same drawing.
+
 ## Behavior and integration
 
 - Empty names are valid. A `string?` variable whose value is null is treated as empty. Use `""` or `""u8` for an empty literal because `null` alone is ambiguous between the two overloads. Equivalent UTF-8 and UTF-16 names produce the same SVG. Unicode normalization is left to the caller.
@@ -80,7 +82,8 @@ More colors expand the choices across names, while smaller palettes constrain th
 - Limit the length of untrusted names to suit your application. XML escaping can expand one quotation mark to six bytes, and `includeTitle: true` writes the escaped name twice. Chunked writes do not limit the total size.
 - The name is always included in `aria-label`, even with `includeTitle: false`. Use a public display name or an opaque seed if the original input is private.
 - SVGs use fixed internal IDs. Save them as separate files or display them through `<img>` elements. When inserting multiple SVGs inline into one HTML document, give each SVG's IDs and references unique prefixes.
-- Output is SVG only. Rendering support for filters and blend modes depends on the viewer. Avatars are decorative identifiers, not unique IDs or cryptographic hashes.
+- Pixel requests crisp cell edges. Sunset and Ring paint a full background behind the lower half to avoid seams at odd sizes. Rendering support for edge snapping, filters and blend modes depends on the viewer.
+- Output is SVG only. Use avatars as decoration. Keep a separate identifier when uniqueness matters. The name hash is non-cryptographic.
 
 ## Credits and license
 
