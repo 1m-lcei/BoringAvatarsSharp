@@ -27,6 +27,7 @@ using System;
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Unicode;
 
@@ -136,7 +137,8 @@ public static class AvatarGenerator
     /// <param name="square">Whether to use a square instead of a circular outline.</param>
     /// <param name="includeTitle">Whether to include the name in an SVG title element.</param>
     /// <param name="colors">Optional RGB colors in 0xRRGGBB form. An empty span uses the default palette.</param>
-    /// <remarks>Arguments are validated before writing. A destination failure may leave partial output. The same inputs produce identical SVG bytes. Fixed element IDs assume standalone SVG documents; callers must resolve ID conflicts when combining documents inline. Unicode normalization is the caller's responsibility.</remarks>
+    /// <remarks>Keep the name and palette unchanged and separate from the destination until the call returns. Arguments are validated before writing. A destination failure may leave partial output. The same inputs produce identical SVG bytes. Fixed element IDs assume standalone SVG documents; callers must resolve ID conflicts when combining documents inline. Unicode normalization is the caller's responsibility.</remarks>
+    /// <exception cref="ArgumentException">The name contains invalid UTF-8 or XML characters, or a destination buffer overlaps the name or palette.</exception>
     public static void WriteSvg(
         IBufferWriter<byte> destination,
         ReadOnlySpan<byte> name,
@@ -152,10 +154,7 @@ public static class AvatarGenerator
         ulong seed = ValidateAndHashName(name, out long escapedLength);
         long capacity = GetMaxSvgLength(variant, includeTitle, escapedLength);
         // Bound contiguous requests for exceptionally long names while batching ordinary SVGs.
-        var output = new SvgWriter(
-            destination.GetSpan((int)Math.Min(capacity, 65536)),
-            destination
-        );
+        var output = new SvgWriter(destination, (int)Math.Min(capacity, 65536), name, colors);
         WriteSvgCore(ref output, name, seed, variant, size, square, includeTitle, colors);
         destination.Advance(output.WrittenCount);
     }
@@ -282,7 +281,8 @@ public static class AvatarGenerator
     /// <param name="square">Whether to use a square instead of a circular outline.</param>
     /// <param name="includeTitle">Whether to include the name in an SVG title element.</param>
     /// <param name="colors">Optional RGB colors in 0xRRGGBB form. An empty span uses the default palette.</param>
-    /// <remarks>Uses the UTF-8 overload after conversion, including its fixed element IDs. Invalid UTF-16 is rejected without writing. Equivalent UTF-8 and UTF-16 names with the same options produce identical SVG bytes. Unicode normalization is the caller's responsibility.</remarks>
+    /// <remarks>Keep the name and palette unchanged and separate from the destination until the call returns. Uses the UTF-8 overload after conversion, including its fixed element IDs. Invalid UTF-16 is rejected without writing. Equivalent UTF-8 and UTF-16 names with the same options produce identical SVG bytes. Unicode normalization is the caller's responsibility.</remarks>
+    /// <exception cref="ArgumentException">The name contains invalid UTF-16 or XML characters, or a destination buffer overlaps the palette.</exception>
     public static void WriteSvg(
         IBufferWriter<byte> destination,
         ReadOnlySpan<char> name,
@@ -367,10 +367,42 @@ public static class AvatarGenerator
         return hash;
     }
 
-    private ref struct SvgWriter(Span<byte> buffer, IBufferWriter<byte>? destination = null)
+    private ref struct SvgWriter
     {
-        private Span<byte> _remaining = buffer;
-        private readonly IBufferWriter<byte>? _destination = destination;
+        private Span<byte> _remaining;
+        private readonly IBufferWriter<byte>? _destination;
+        private readonly ReadOnlySpan<byte> _name;
+        private readonly ReadOnlySpan<byte> _palette;
+
+        public SvgWriter(Span<byte> buffer) => _remaining = buffer;
+
+        public SvgWriter(
+            IBufferWriter<byte> destination,
+            int sizeHint,
+            ReadOnlySpan<byte> name,
+            ReadOnlySpan<uint> colors
+        )
+        {
+            _destination = destination;
+            _name = name;
+            _palette = MemoryMarshal.AsBytes(colors);
+            _remaining = RequestSpan(destination, sizeHint);
+        }
+
+        // A segmented writer can return overlapping memory on any request.
+        private readonly Span<byte> RequestSpan(IBufferWriter<byte> destination, int sizeHint)
+        {
+            Span<byte> span = destination.GetSpan(sizeHint);
+            if (span.Overlaps(_name) || span.Overlaps(_palette))
+            {
+                throw new ArgumentException(
+                    "The destination buffer overlaps the name or color palette.",
+                    nameof(destination)
+                );
+            }
+            return span;
+        }
+
         public int WrittenCount { get; private set; }
         public readonly Span<byte> FreeSpan => _remaining;
 
@@ -413,7 +445,7 @@ public static class AvatarGenerator
                 throw new InvalidOperationException("SVG exceeded its estimated capacity.");
             }
             _destination.Advance(WrittenCount);
-            _remaining = _destination.GetSpan(Math.Max(sizeHint, 4096));
+            _remaining = RequestSpan(_destination, Math.Max(sizeHint, 4096));
             WrittenCount = 0;
         }
     }

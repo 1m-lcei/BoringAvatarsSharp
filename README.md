@@ -74,8 +74,10 @@ More colors expand the choices across names, while smaller palettes constrain th
 
 ## Behavior and integration
 
-- Empty names are valid; a null string is treated as empty. Equivalent UTF-8 and UTF-16 names produce the same SVG. Unicode normalization is left to the caller.
-- Names are XML-escaped. Invalid Unicode or XML characters, nonpositive sizes, unknown variants, and colors outside `0x000000`–`0xFFFFFF` are rejected. `WriteSvg` validates arguments before writing; a destination failure can leave partial output. The caller owns flushing and completion.
+- Empty names are valid. A `string?` variable whose value is null is treated as empty. Use `""` or `""u8` for an empty literal because `null` alone is ambiguous between the two overloads. Equivalent UTF-8 and UTF-16 names produce the same SVG. Unicode normalization is left to the caller.
+- Names are XML-escaped. Invalid Unicode or XML characters, nonpositive sizes, unknown variants, and colors outside `0x000000`–`0xFFFFFF` are rejected. `WriteSvg` validates arguments before writing. The caller owns flushing and completion.
+- Keep the name and palette unchanged and separate from the output until the call returns. `WriteSvg` throws `ArgumentException` if the destination supplies a buffer overlapping the UTF-8 name or palette. A destination failure, including overlap on a later request, can leave earlier chunks in the output.
+- Limit the length of untrusted names to suit your application. XML escaping can expand one quotation mark to six bytes, and `includeTitle: true` writes the escaped name twice. Chunked writes do not limit the total size.
 - The name is always included in `aria-label`, even with `includeTitle: false`. Use a public display name or an opaque seed if the original input is private.
 - SVGs use fixed internal IDs. Save them as separate files or display them through `<img>` elements. When inserting multiple SVGs inline into one HTML document, give each SVG's IDs and references unique prefixes.
 - Output is SVG only. Rendering support for filters and blend modes depends on the viewer. Avatars are decorative identifiers, not unique IDs or cryptographic hashes.

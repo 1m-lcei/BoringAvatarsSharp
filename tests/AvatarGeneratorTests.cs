@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using System.IO.Pipelines;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
@@ -748,6 +749,39 @@ public class AvatarGeneratorTests
 
         // Assert
         await Assert.That(outputs).All(output => output == expected);
+    }
+
+    [Test]
+    [MatrixDataSource]
+    public async Task WriteSvg_rejects_overlapping_buffers_before_overwriting_the_input(
+        [Matrix(false, true)] bool overlapPalette,
+        [Matrix(false, true)] bool afterFirst
+    )
+    {
+        byte[] shared = new byte[65536];
+        byte[] name = afterFirst ? Utf8.GetBytes(new string('x', shared.Length)) : "Ada"u8.ToArray();
+        if (!overlapPalette)
+            name.CopyTo(shared, 0);
+        byte[] original = shared.ToArray();
+        var destination = new SharedBufferWriter(shared, afterFirst);
+
+        var exception = await Assert
+            .That(() =>
+            {
+                if (overlapPalette)
+                    AvatarGenerator.WriteSvg(
+                        destination,
+                        name,
+                        colors: MemoryMarshal.Cast<byte, uint>(shared.AsSpan(16, 4))
+                    );
+                else
+                    AvatarGenerator.WriteSvg(destination, shared.AsSpan(0, name.Length));
+            })
+            .Throws<ArgumentException>();
+
+        await Assert.That(exception!.ParamName).IsEqualTo("destination");
+        await Assert.That(destination.WrittenCount).IsEqualTo(afterFirst ? 65536 : 0);
+        await Assert.That(shared.AsSpan().SequenceEqual(original)).IsTrue();
     }
 
     [Test]

@@ -44,6 +44,18 @@ internal sealed class RotatingBufferWriter : IBufferWriter<byte>
     }
 }
 
+internal sealed class SharedBufferWriter(byte[] shared, bool afterFirst) : IBufferWriter<byte>
+{
+    public int WrittenCount { get; private set; }
+
+    public Memory<byte> GetMemory(int sizeHint = 0) =>
+        afterFirst && WrittenCount == 0 ? new byte[sizeHint] : shared;
+
+    public Span<byte> GetSpan(int sizeHint = 0) => GetMemory(sizeHint).Span;
+
+    public void Advance(int count) => WrittenCount += count;
+}
+
 internal sealed class FailingBufferWriter : IBufferWriter<byte>
 {
     public Memory<byte> GetMemory(int sizeHint = 0) => throw new IOException("Destination failed.");
