@@ -378,7 +378,7 @@ public static class AvatarGenerator
         private Span<byte> _remaining;
         private readonly IBufferWriter<byte>? _destination;
         private readonly ReadOnlySpan<byte> _name;
-        private readonly ReadOnlySpan<byte> _palette;
+        private readonly ReadOnlySpan<uint> _colors;
 
         public SvgWriter(Span<byte> buffer) => _remaining = buffer;
 
@@ -391,7 +391,7 @@ public static class AvatarGenerator
         {
             _destination = destination;
             _name = name;
-            _palette = MemoryMarshal.AsBytes(colors);
+            _colors = colors;
             _remaining = RequestSpan(destination, sizeHint);
         }
 
@@ -399,7 +399,7 @@ public static class AvatarGenerator
         private readonly Span<byte> RequestSpan(IBufferWriter<byte> destination, int sizeHint)
         {
             Span<byte> span = destination.GetSpan(sizeHint);
-            if (span.Overlaps(_name) || span.Overlaps(_palette))
+            if (span.Overlaps(_name) || OverlapsPalette(span, _colors))
             {
                 throw new ArgumentException(
                     "The destination buffer overlaps the name or color palette.",
@@ -407,6 +407,19 @@ public static class AvatarGenerator
                 );
             }
             return span;
+        }
+
+        private static bool OverlapsPalette(Span<byte> span, ReadOnlySpan<uint> colors)
+        {
+            // A valid uint span can be too large for a single byte span.
+            while (!colors.IsEmpty)
+            {
+                int count = Math.Min(colors.Length, int.MaxValue / sizeof(uint));
+                if (span.Overlaps(MemoryMarshal.AsBytes(colors[..count])))
+                    return true;
+                colors = colors[count..];
+            }
+            return false;
         }
 
         public int WrittenCount { get; private set; }
