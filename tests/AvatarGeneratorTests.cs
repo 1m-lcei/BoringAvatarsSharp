@@ -109,6 +109,66 @@ public class AvatarGeneratorTests
     }
 
     [Test]
+    public async Task WriteSvg_retries_a_two_digit_width_with_one_byte_left()
+    {
+        const int limit = 65536;
+        string empty = AvatarGenerator.GetSvg("", AvatarVariant.Pixel);
+        int width = empty.IndexOf("<rect width=\"80\"", StringComparison.Ordinal);
+        await Assert.That(width).IsGreaterThan(0);
+        int prefixLength = Utf8.GetByteCount(empty.AsSpan(0, width + "<rect width=\"".Length));
+        string name = new('x', limit - 1 - prefixLength);
+        var destination = new RotatingBufferWriter();
+
+        AvatarGenerator.WriteSvg(destination, name, AvatarVariant.Pixel);
+
+        await Assert.That(destination.LargestSizeHint).IsEqualTo(limit);
+        await Assert.That(destination.FirstAdvanceCount).IsEqualTo(limit - 1);
+        await Assert.That(Utf8.GetString(destination.WrittenSpan))
+            .IsEqualTo(AvatarGenerator.GetSvg(name, AvatarVariant.Pixel));
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task WriteSvg_preserves_the_committed_prefix_on_second_call_failure(
+        bool failOnAdvance
+    )
+    {
+        string name = new('x', 65536);
+        var destination = new RotatingBufferWriter
+        {
+            FailOnBufferRequest = failOnAdvance ? 0 : 2,
+            FailOnAdvance = failOnAdvance ? 2 : 0,
+        };
+
+        var exception = await Assert
+            .That(() => AvatarGenerator.WriteSvg(destination, name))
+            .Throws<IOException>();
+
+        await Assert.That(exception!.Message)
+            .IsEqualTo(failOnAdvance ? "Advance failed." : "Buffer request failed.");
+        await Assert.That(Utf8.GetString(destination.WrittenSpan))
+            .IsEqualTo(AvatarGenerator.GetSvg(name)[..65536]);
+    }
+
+    [Test]
+    public async Task Round_pixel_at_maximum_size_fits_the_4096_byte_capacity_estimate()
+    {
+        var probe = new RotatingBufferWriter();
+        AvatarGenerator.WriteSvg(probe, "", AvatarVariant.Pixel, int.MaxValue);
+        string name = new('x', 4096 - probe.LargestSizeHint);
+        var destination = new RotatingBufferWriter();
+
+        string expected = AvatarGenerator.GetSvg(name, AvatarVariant.Pixel, int.MaxValue);
+        AvatarGenerator.WriteSvg(destination, name, AvatarVariant.Pixel, int.MaxValue);
+
+        await Assert.That(destination.LargestSizeHint).IsEqualTo(4096);
+        await Assert.That(destination.BufferRequests).IsEqualTo(1);
+        await Assert.That(destination.AdvanceCalls).IsEqualTo(1);
+        await Assert.That(Utf8.GetString(destination.WrittenSpan)).IsEqualTo(expected);
+    }
+
+    [Test]
     [Arguments(false)]
     [Arguments(true)]
     public async Task WriteSvg_validates_the_entire_name_before_requesting_a_buffer(bool utf8)
